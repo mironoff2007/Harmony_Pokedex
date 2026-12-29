@@ -17,7 +17,7 @@ struct PokeDetail {
   @State poke: Pokemon| null = null;
   @State err: Error| null = null;
   @State progressVal: number = 0;
-  @State intervalLoading: number = -1;
+  private intervalLoading: number = -1;
   @State name: string = ''
 
   @LocalStorageProp(PokeDetailConstants.POKE_DETAIL_STATE_KEY)
@@ -26,9 +26,10 @@ struct PokeDetail {
 
   // @Watch callback
   onStateChange(): void {
-    if (ViewState.isLoading(this.state)) {
-
-    } else if (ViewState.isContent(this.state)) {
+    if (!ViewState.isLoading(this.state)) {
+      this.stopLoadingTimer();
+    }
+    if (ViewState.isContent(this.state)) {
       console.info("content")
       const localState = this.state as ContentViewState<PokeDetailState>
       this.poke = localState.value.pokemon
@@ -36,13 +37,34 @@ struct PokeDetail {
   }
 
   aboutToAppear() {
-    this.intervalLoading = setInterval(() => {
-      this.progressVal = this.progressVal >= 100 ?
-        0 : (this.progressVal + 5);
-    }, 50);
     const pokeDetailParam = router.getParams() as PokeDetailParams
     this.viewModel = new PokeDetailViewModel(storage)
     this.viewModel.getPokemon(pokeDetailParam.name)
+  }
+
+  onPageShow(): void {
+    if (!ViewState.isLoading(this.state) || this.intervalLoading !== -1) {
+      return;
+    }
+    this.intervalLoading = setInterval((): void => {
+      this.progressVal = this.progressVal >= 100 ?
+        0 : (this.progressVal + 5);
+    }, 50);
+  }
+
+  onPageHide(): void {
+    this.stopLoadingTimer();
+  }
+
+  aboutToDisappear(): void {
+    this.stopLoadingTimer();
+  }
+
+  private stopLoadingTimer(): void {
+    if (this.intervalLoading !== -1) {
+      clearInterval(this.intervalLoading);
+      this.intervalLoading = -1;
+    }
   }
 
   build() {
