@@ -17,15 +17,56 @@ struct PokeListPage {
   @Local message: string = 'PokeListPage';
   @Local progressVal: number = 0;
   @Local isLoading: boolean = true;
-  @Local intervalLoading: number = -1;
+  private intervalLoading: number = -1;
+  private pageVisible: boolean = false;
+  private loadingRings: number = 0;
 
   aboutToAppear() {
     this.pokeListViewModel = new PokeListViewModel(storage, this.listAdapter)
     this.pokeListViewModel.getPokemons()
-    this.intervalLoading = setInterval(() => {
+  }
+
+  onPageShow(): void {
+    this.pageVisible = true;
+    this.startLoadingTimer();
+  }
+
+  private onRingAppear(): void {
+    this.loadingRings++;
+    this.startLoadingTimer();
+  }
+
+  private onRingDisappear(): void {
+    this.loadingRings--;
+    if (this.loadingRings === 0) {
+      this.stopLoadingTimer();
+    }
+  }
+
+  private startLoadingTimer(): void {
+    if (!this.pageVisible || this.loadingRings === 0 || this.intervalLoading !== -1) {
+      return;
+    }
+    this.intervalLoading = setInterval((): void => {
       this.progressVal = this.progressVal >= 100 ?
         0 : (this.progressVal + 5);
     }, 50);
+  }
+
+  onPageHide(): void {
+    this.pageVisible = false;
+    this.stopLoadingTimer();
+  }
+
+  aboutToDisappear(): void {
+    this.stopLoadingTimer();
+  }
+
+  private stopLoadingTimer(): void {
+    if (this.intervalLoading !== -1) {
+      clearInterval(this.intervalLoading);
+      this.intervalLoading = -1;
+    }
   }
 
   build() {
@@ -34,6 +75,8 @@ struct PokeListPage {
         Progress({ value: 0, total: 100, type: ProgressType.Ring })
           .width(100)
           .value(this.progressVal)
+          .onAppear((): void => this.onRingAppear())
+          .onDisAppear((): void => this.onRingDisappear())
       }.width('100%').height('100%')
     } else if (ViewState.isContent(this.pokeListViewModel.state)) {
       Stack() {
@@ -64,6 +107,8 @@ struct PokeListPage {
                   Progress({ value: 0, total: 100, type: ProgressType.Ring })
                     .width(20)
                     .value(this.progressVal)
+                    .onAppear((): void => this.onRingAppear())
+                    .onDisAppear((): void => this.onRingDisappear())
                 }
                 .alignItems(VerticalAlign.Center)
                 .justifyContent(FlexAlign.Center)
